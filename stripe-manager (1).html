@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stripe Manager</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0d0f;--bg2:#141416;--bg3:#1c1c20;--bg4:#242428;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.12);
+  --text:#f0ede8;--text2:#9a9890;--text3:#5e5c58;
+  --accent:#f040a0;--accent2:#d0308a;--accent-dim:rgba(240,64,160,0.12);--accent-border:rgba(240,64,160,0.35);
+  --blue:#4a9eff;--blue-dim:rgba(74,158,255,0.12);
+  --coral:#ff7a5c;--coral-dim:rgba(255,122,92,0.12);
+  --amber:#ffb84a;--amber-dim:rgba(255,184,74,0.12);
+  --teal:#3ecfa0;--teal-dim:rgba(62,207,160,0.12);
+  --purple:#9b7fff;--purple-dim:rgba(155,127,255,0.12);
+  --green:#4ade80;--green-dim:rgba(74,222,128,0.12);
+  --radius:10px;--radius-lg:16px;
+  --mono:'DM Mono',monospace;--sans:'DM Sans',sans-serif;
+}
+html{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.6}
+body{min-height:100vh}
+.shell{max-width:1140px;margin:0 auto;padding:0 20px 80px}
+header{display:flex;align-items:center;justify-content:space-between;padding:22px 0 24px;border-bottom:.5px solid var(--border);margin-bottom:0}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-mark{width:28px;height:28px;border-radius:7px;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.logo-mark svg{width:14px;height:14px}
+.logo-text{font-size:15px;font-weight:500;letter-spacing:-.02em}
+.logo-text span{color:var(--text2);font-weight:300}
+.header-right{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.tabs{display:flex;gap:2px;padding:16px 0 0;margin-bottom:28px;border-bottom:.5px solid var(--border)}
+.tab-btn{background:none;border:none;padding:8px 16px;font-family:var(--sans);font-size:13px;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s;border-radius:4px 4px 0 0}
+.tab-btn:hover{color:var(--text2)}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-content{display:none}
+.tab-content.active{display:block}
+.upload-zone{border:1.5px dashed var(--border2);border-radius:var(--radius-lg);padding:36px;text-align:center;cursor:pointer;transition:all .2s;position:relative;background:var(--bg2)}
+.upload-zone:hover,.upload-zone.over{border-color:var(--accent);background:var(--accent-dim)}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-zone .icon{font-size:32px;margin-bottom:10px}
+.upload-zone p{font-size:13px;color:var(--text2)}
+.upload-zone p strong{color:var(--text)}
+.upload-progress{margin-top:12px;font-size:12px;font-family:var(--mono);color:var(--green)}
+.metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:24px}
+@media(max-width:900px){.metrics{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:500px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.metric{background:var(--bg2);border:.5px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+.metric-label{font-size:11px;color:var(--text3);font-family:var(--mono);letter-spacing:.04em;margin-bottom:6px}
+.metric-value{font-size:22px;font-weight:500;letter-spacing:-.04em}
+.metric-value.accent{color:var(--accent)}
+.metric-value.green{color:var(--green)}
+.metric-value.teal{color:var(--teal)}
+.metric-sub{font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:2px}
+.charts-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:900px){.charts-grid-3{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.charts-grid-3{grid-template-columns:1fr}}
+.chart-card{background:var(--bg2);border:.5px solid var(--border);border-radius:var(--radius-lg);padding:18px 20px}
+.chart-card h3{font-size:11px;font-weight:500;color:var(--text3);letter-spacing:.06em;text-transform:uppercase;font-family:var(--mono);margin-bottom:14px}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2)}
+.legend-sq{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.table-card{background:var(--bg2);border:.5px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:14px}
+.table-header{padding:14px 20px;border-bottom:.5px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.table-header h3{font-size:11px;font-weight:500;color:var(--text3);letter-spacing:.06em;text-transform:uppercase;font-family:var(--mono)}
+table{width:100%;border-collapse:collapse}
+thead th{text-align:left;padding:9px 14px;font-size:11px;font-weight:400;color:var(--text3);font-family:var(--mono);letter-spacing:.05em;border-bottom:.5px solid var(--border);background:var(--bg2)}
+tbody td{padding:10px 14px;font-size:12px;color:var(--text);border-bottom:.5px solid var(--border)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--bg3)}
+.mono{font-family:var(--mono);font-size:11px}
+.tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-family:var(--mono)}
+.tag-credit{background:var(--blue-dim);color:var(--blue)}
+.tag-debit{background:var(--teal-dim);color:var(--teal)}
+.tag-prepaid{background:var(--amber-dim);color:var(--amber)}
+.tag-unknown{background:var(--coral-dim);color:var(--coral)}
+.bar-cell{display:flex;align-items:center;gap:8px}
+.bar-bg{flex:1;height:3px;background:var(--bg4);border-radius:2px;overflow:hidden;max-width:80px}
+.bar-fill{height:100%;border-radius:2px;background:var(--accent)}
+.empty-state{padding:32px;text-align:center;color:var(--text3);font-size:13px}
+.btn{background:var(--bg3);border:.5px solid var(--border2);border-radius:var(--radius);padding:8px 14px;font-size:12px;cursor:pointer;color:var(--text2);font-family:var(--sans);transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--bg4);color:var(--text)}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:500}
+.btn-primary:hover{background:var(--accent2);color:#fff}
+.btn-green{background:var(--green-dim);color:var(--green);border-color:rgba(74,222,128,.3)}
+.btn-green:hover{background:var(--green);color:#000}
+.btn-sm{padding:5px 10px;font-size:11px}
+.filter-row{display:flex;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+.search-box{position:relative}
+.search-box svg{position:absolute;left:9px;top:50%;transform:translateY(-50%);width:12px;height:12px;stroke:var(--text3);fill:none;stroke-width:2;pointer-events:none}
+.search-input{background:var(--bg3);border:.5px solid var(--border2);border-radius:var(--radius);padding:7px 10px 7px 28px;font-size:12px;font-family:var(--mono);color:var(--text);width:260px;outline:none;transition:border-color .15s}
+.search-input::placeholder{color:var(--text3)}
+.search-input:focus{border-color:var(--accent-border)}
+.search-results{position:absolute;top:calc(100% + 5px);left:0;right:0;background:var(--bg3);border:.5px solid var(--border2);border-radius:var(--radius);overflow:hidden;z-index:100;display:none;max-height:200px;overflow-y:auto}
+.search-result-item{padding:8px 12px;font-size:11px;font-family:var(--mono);color:var(--text2);cursor:pointer;border-bottom:.5px solid var(--border);transition:background .1s}
+.search-result-item:last-child{border-bottom:none}
+.search-result-item:hover{background:var(--bg4);color:var(--text)}
+.active-chip{display:none;align-items:center;gap:6px;background:var(--accent-dim);border:.5px solid var(--accent-border);border-radius:99px;padding:5px 10px 5px 12px;font-size:11px;font-family:var(--mono);color:var(--accent)}
+.active-chip button{background:none;border:none;cursor:pointer;padding:0;color:var(--accent);display:flex;align-items:center;opacity:.7}
+.active-chip button:hover{opacity:1}
+.active-chip button svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2.5}
+.sheets-config{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}
+@media(max-width:600px){.sheets-config{grid-template-columns:1fr}}
+.field-group{display:flex;flex-direction:column;gap:6px}
+.field-group label{font-size:11px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:.8px}
+.field-group input,.field-group select{background:var(--bg3);border:.5px solid var(--border2);border-radius:var(--radius);padding:9px 12px;color:var(--text);font-family:var(--mono);font-size:12px;outline:none;transition:border-color .15s}
+.field-group input:focus,.field-group select:focus{border-color:var(--accent-border)}
+.field-group select option{background:var(--bg3)}
+.csv-preview{background:var(--bg2);border:.5px solid var(--border);border-radius:var(--radius);overflow-x:auto;margin-top:14px}
+.csv-preview table thead th{font-size:10px}
+.csv-preview table tbody td{font-size:11px;padding:7px 12px}
+.log{font-family:var(--mono);font-size:11px;color:var(--text3);margin-top:10px;line-height:2}
+.log .ok{color:var(--green)}
+.log .err{color:var(--coral)}
+.log .info{color:var(--blue)}
+.decline-reason{font-family:var(--mono);font-size:11px;color:var(--text2);text-transform:lowercase}
+.section-title{font-size:11px;font-weight:500;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;font-family:var(--mono);margin-bottom:14px;margin-top:24px}
+.notice{background:var(--bg2);border:.5px solid var(--border2);border-radius:var(--radius);padding:12px 16px;font-size:12px;color:var(--text2);display:flex;align-items:flex-start;gap:8px}
+.notice svg{width:14px;height:14px;stroke:var(--amber);flex-shrink:0;margin-top:2px}
+.month-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.month-pill{background:var(--bg3);border:.5px solid var(--border2);border-radius:99px;padding:4px 12px;font-size:11px;font-family:var(--mono);color:var(--text3);cursor:pointer;transition:all .15s}
+.month-pill:hover{color:var(--text2)}
+.month-pill.active{background:var(--accent-dim);border-color:var(--accent-border);color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+  <div class="logo">
+    <div class="logo-mark">
+      <svg viewBox="0 0 16 16" fill="none" stroke="#0d0d0f" stroke-width="2" stroke-linecap="round"><polyline points="2,12 6,7 9,10 14,4"/></svg>
+    </div>
+    <div class="logo-text">Stripe Manager <span>/ unified dashboard</span></div>
+  </div>
+  <div class="header-right" id="headerInfo">0 file caricati</div>
+</header>
+<nav class="tabs">
+  <button class="tab-btn active" onclick="switchTab('data')">📁 Dati</button>
+  <button class="tab-btn" onclick="switchTab('analyzer')">🔍 Fee Analyzer</button>
+  <button class="tab-btn" onclick="switchTab('sheets')">📊 Report Sheets</button>
+</nav>
+
+<!-- TAB DATI -->
+<div id="tab-data" class="tab-content active">
+  <div class="upload-zone" id="dropZone">
+    <input type="file" id="fileInput" accept=".csv" multiple>
+    <div class="icon">📂</div>
+    <p><strong>Trascina CSV Stripe</strong> oppure clicca per selezionare</p>
+    <p style="margin-top:4px;font-size:12px">Puoi caricare più file (mesi diversi) — vengono uniti automaticamente</p>
+    <div class="upload-progress" id="uploadProgress"></div>
+  </div>
+  <div id="loadedFilesWrap" style="display:none;margin-top:20px">
+    <div class="section-title">File caricati in memoria</div>
+    <div id="filesList"></div>
+    <div style="margin-top:12px"><button class="btn" onclick="clearAllData()">🗑 Rimuovi tutti i dati</button></div>
+  </div>
+  <div id="dataStatsWrap" style="display:none;margin-top:28px">
+    <div class="section-title">Riepilogo</div>
+    <div class="metrics" id="dataMetrics"></div>
+    <div class="section-title">Account rilevati</div>
+    <div id="accountsList"></div>
+  </div>
+  <div id="emptyDataState" style="margin-top:40px">
+    <div class="notice">
+      <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span>Carica uno o più CSV Stripe per iniziare. I dati vengono salvati localmente nel browser e persistono tra le sessioni.</span>
+    </div>
+  </div>
+</div>
+
+<!-- TAB ANALYZER -->
+<div id="tab-analyzer" class="tab-content">
+  <div id="analyzerEmpty" class="notice" style="margin-bottom:20px">
+    <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span>Carica prima un CSV nel tab <strong>Dati</strong> per vedere l'analisi.</span>
+  </div>
+  <div id="analyzerContent" style="display:none">
+    <div class="filter-row">
+      <div class="search-box" id="searchBox">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" class="search-input" id="accountSearchInput" placeholder="Filtra per account ID…" autocomplete="off">
+        <div class="search-results" id="searchResults"></div>
+      </div>
+      <div class="active-chip" id="activeChip">
+        <span id="activeChipLabel">—</span>
+        <button onclick="clearAccountFilter()"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+      <div id="monthFilterWrap"></div>
+    </div>
+    <div class="metrics" id="metricsGrid"></div>
+    <div class="charts-grid-3" style="margin-bottom:20px">
+      <div class="chart-card"><h3>Tipo di carta</h3><div class="legend" id="legendType"></div><div style="position:relative;height:180px"><canvas id="chartType"></canvas></div></div>
+      <div class="chart-card"><h3>Brand</h3><div class="legend" id="legendBrand"></div><div style="position:relative;height:180px"><canvas id="chartBrand"></canvas></div></div>
+      <div class="chart-card"><h3>Card present vs online</h3><div class="legend" id="legendPresent"></div><div style="position:relative;height:180px"><canvas id="chartPresent"></canvas></div></div>
+    </div>
+    <div class="table-card">
+      <div class="table-header"><h3>Dettaglio fee per brand</h3></div>
+      <table><thead><tr><th>Brand</th><th>Funding</th><th>Transazioni</th><th>Volume</th><th>Fee lorde</th><th>Fee nette</th><th>Fee %</th><th>Fee media</th></tr></thead>
+      <tbody id="feeTableBody"></tbody></table>
+      <div id="unknownNote" style="display:none;padding:10px 16px;font-size:11px;font-family:var(--mono);color:var(--text3);border-top:.5px solid var(--border)"></div>
+    </div>
+    <div class="table-card">
+      <div class="table-header"><h3>Area geografica carta emittente</h3></div>
+      <table><thead><tr><th>Area</th><th>Transazioni</th><th>Quota</th><th>Volume</th><th>Fee totali</th><th>Fee %</th></tr></thead>
+      <tbody id="geoTableBody"></tbody></table>
+    </div>
+    <div id="declinedSection" style="display:none;margin-top:14px">
+      <div class="table-card" style="border-color:rgba(255,122,92,0.2)">
+        <div class="table-header" style="border-bottom-color:rgba(255,122,92,0.15)">
+          <h3 style="color:var(--coral)">Declined / not captured</h3>
+          <span class="mono" id="declinedCount" style="color:var(--text3);font-size:11px"></span>
+        </div>
+        <table><thead><tr><th>Decline reason</th><th>Occorrenze</th><th>%</th><th>Volume tentato</th></tr></thead>
+        <tbody id="declinedTableBody"></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB SHEETS -->
+<div id="tab-sheets" class="tab-content">
+  <div id="sheetsEmpty" class="notice" style="margin-bottom:20px">
+    <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span>Carica prima un CSV nel tab <strong>Dati</strong> per generare il report.</span>
+  </div>
+  <div id="sheetsContent" style="display:none">
+    <div class="sheets-config">
+      <div class="field-group">
+        <label>Account ID</label>
+        <div class="search-box" id="sheetsSearchBox" style="width:100%">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" class="search-input" id="sheetsAccountInput" placeholder="Cerca account ID…" autocomplete="off" style="width:100%">
+          <div class="search-results" id="sheetsSearchResults"></div>
+        </div>
+        <div class="active-chip" id="sheetsActiveChip" style="margin-top:6px">
+          <span id="sheetsActiveChipLabel">—</span>
+          <button onclick="clearSheetsAccount()"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+      </div>
+      <div class="field-group"><label>Mese</label><select id="sheetMonthSelect"></select></div>
+    </div>
+    <button class="btn btn-green" onclick="generateSheetCSV()">⬇ Genera CSV per Google Sheets</button>
+    <div class="log" id="sheetsLog"></div>
+    <div id="sheetPreviewWrap" style="display:none;margin-top:16px">
+      <div class="section-title">Anteprima dati</div>
+      <div class="csv-preview">
+        <table><thead><tr><th>Data</th><th>Tot QPay</th><th>N° Trans</th><th>Mancia QPay</th><th>Tot Terminal</th><th>Mancia Term.</th><th>Fee Terminal</th></tr></thead>
+        <tbody id="sheetPreviewBody"></tbody></table>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+        <button class="btn btn-primary" onclick="downloadCSV()">⬇ Scarica CSV</button>
+        <span id="sheetSummary" class="mono" style="color:var(--text3)"></span>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+const PALETTE=['#f040a0','#4a9eff','#ff7a5c','#ffb84a','#3ecfa0','#9b7fff','#ff6eb4','#60d0f0'];
+const EU=new Set(['AT','BE','BG','CY','CZ','DE','DK','EE','ES','FI','FR','GR','HR','HU','IE','LT','LU','LV','MT','NL','PL','PT','RO','SE','SI','SK']);
+let allRows=[],loadedFiles=[],activeAccount='all',activeMonth='all',charts={},csvData=null;
+const STORAGE_KEY='sfa_rows_v2',FILES_KEY='sfa_files_v2';
+
+function switchTab(name){
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>{b.classList.toggle('active',['data','analyzer','sheets'][i]===name)});
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if(name==='analyzer') renderAnalyzer();
+  if(name==='sheets') renderSheets();
+}
+
+const dz=document.getElementById('dropZone');
+dz.addEventListener('click',()=>document.getElementById('fileInput').click());
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');[...e.dataTransfer.files].forEach(f=>processFile(f))});
+document.getElementById('fileInput').addEventListener('change',e=>{[...e.target.files].forEach(f=>processFile(f));e.target.value=''});
+
+function processFile(file){
+  document.getElementById('uploadProgress').textContent='⏳ Caricamento '+file.name+'...';
+  Papa.parse(file,{header:true,skipEmptyLines:true,complete:res=>{
+    const rows=res.data;
+    const months=new Set();
+    rows.forEach(r=>{const d=resolveField(r,['Created date (UTC)','date','created_at','Date']);if(d&&d.length>=7)months.add(d.substring(0,7))});
+    loadedFiles.push({name:file.name,rowCount:rows.length,months:[...months].sort()});
+    allRows=[...allRows,...rows];
+    saveToStorage();renderDataTab();
+    document.getElementById('uploadProgress').textContent='✓ '+file.name+' caricato ('+rows.length+' righe)';
+    setTimeout(()=>document.getElementById('uploadProgress').textContent='',3000);
+  }});
+}
+
+function saveToStorage(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(allRows));localStorage.setItem(FILES_KEY,JSON.stringify(loadedFiles))}catch(e){}}
+function clearAllData(){if(!confirm('Rimuovere tutti i dati salvati?'))return;allRows=[];loadedFiles=[];try{localStorage.removeItem(STORAGE_KEY);localStorage.removeItem(FILES_KEY)}catch(e){}renderDataTab()}
+
+(function loadFromStorage(){
+  try{
+    const r=localStorage.getItem(STORAGE_KEY),f=localStorage.getItem(FILES_KEY);
+    if(r){allRows=JSON.parse(r)||[]}
+    if(f){loadedFiles=JSON.parse(f)||[]}
+    if(allRows.length>0)renderDataTab();
+  }catch(e){}
+})();
+
+function resolveField(row,aliases){
+  for(const a of aliases){const key=Object.keys(row).find(k=>k.toLowerCase().replace(/[\s_\-]/g,'').includes(a.toLowerCase().replace(/[\s_\-]/g,'')));if(key&&row[key]!==undefined&&row[key]!=='')return row[key]}
+  return '';
+}
+
+function normalizeRow(row){
+  const parseEuro=v=>{if(!v||!v.trim())return 0;return parseFloat(v.trim().replace(/\./g,'').replace(',','.'))||0};
+  const rawCC=(resolveField(row,['cardcountry','issuingcountry','country','card_country'])||'??').toUpperCase().trim().slice(0,2);
+  const capturedRaw=resolveField(row,['captured']);
+  const capturedStr=String(capturedRaw).toLowerCase().trim();
+  const captured=capturedRaw===''?true:(capturedStr==='true'||capturedStr==='1'||capturedStr==='yes');
+  let declineRaw=resolveField(row,['failurecode','failure_code','declinecode','decline_code','failuremessage','outcomenetworkstatus','outcometype','reason']);
+  if(!declineRaw){const fk=Object.keys(row).find(k=>['reason','decline','failure','outcome'].some(kw=>k.toLowerCase().includes(kw))&&row[k]&&row[k].trim());if(fk)declineRaw=row[fk]}
+  const dateStr=resolveField(row,['Created date (UTC)','date','created_at','Date'])||'';
+  const month=dateStr.length>=7?dateStr.substring(0,7):'';
+  const isTerminal=!!(row['Terminal Location ID']&&row['Terminal Location ID'].trim())||!!(row['Terminal Reader ID']&&row['Terminal Reader ID'].trim());
+  const tipRaw=(row['tip (metadata)']||'').trim();
+  const tipCents=tipRaw&&/^\-?\d+$/.test(tipRaw)?parseInt(tipRaw):0;
+  const amount=Math.round(parseEuro(row['Amount']||resolveField(row,['amount','gross','net'])||'0')*100);
+  const fee=Math.round(parseEuro(row['Application Fee']||row['Fee']||resolveField(row,['applicationfee','fee','stripefee'])||'0')*100);
+  return{amount,fee,currency:(resolveField(row,['currency'])||'eur').toLowerCase(),
+    brand:(resolveField(row,['cardbrand','brand','card_brand','network'])||'unknown').toLowerCase().trim(),
+    funding:(resolveField(row,['funding','cardfunding','card_funding'])||'unknown').toLowerCase().trim(),
+    country:rawCC,geoArea:getGeoArea(rawCC),
+    account:(resolveField(row,['destination','connectedaccount','connected_account','account_id'])||'').trim(),
+    captured,month,isTerminal,tip:tipCents,declineReason:declineRaw?declineRaw.trim():'unknown'};
+}
+
+function getGeoArea(cc){if(!cc||cc==='??'||cc.length!==2)return 'Sconosciuto';if(cc==='IT')return 'Italia';if(EU.has(cc))return 'UE (ex IT)';return 'Extra UE'}
+
+function renderDataTab(){
+  const hasData=allRows.length>0;
+  document.getElementById('emptyDataState').style.display=hasData?'none':'block';
+  document.getElementById('loadedFilesWrap').style.display=hasData?'block':'none';
+  document.getElementById('dataStatsWrap').style.display=hasData?'block':'none';
+  if(!hasData){updateHeader();return}
+  document.getElementById('filesList').innerHTML=loadedFiles.map((f,i)=>`
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bg2);border:.5px solid var(--border);border-radius:var(--radius);margin-bottom:6px">
+      <span style="font-size:16px">📄</span>
+      <div style="flex:1"><div style="font-size:12px;font-weight:500">${f.name}</div>
+      <div style="font-size:11px;font-family:var(--mono);color:var(--text3)">${f.rowCount.toLocaleString('it-IT')} righe · ${f.months.join(', ')}</div></div>
+    </div>`).join('');
+  const norm=allRows.map(normalizeRow).filter(r=>r.amount>0&&r.captured);
+  const accounts=[...new Set(norm.map(r=>r.account).filter(Boolean))].sort();
+  const months=[...new Set(norm.map(r=>r.month).filter(Boolean))].sort();
+  const totalVol=norm.reduce((s,r)=>s+r.amount,0),totalFee=norm.reduce((s,r)=>s+r.fee,0);
+  document.getElementById('dataMetrics').innerHTML=`
+    <div class="metric"><div class="metric-label">RIGHE TOTALI</div><div class="metric-value">${allRows.length.toLocaleString('it-IT')}</div></div>
+    <div class="metric"><div class="metric-label">TRANSAZIONI PAID</div><div class="metric-value green">${norm.length.toLocaleString('it-IT')}</div></div>
+    <div class="metric"><div class="metric-label">ACCOUNT</div><div class="metric-value">${accounts.length}</div></div>
+    <div class="metric"><div class="metric-label">MESI</div><div class="metric-value">${months.length}</div></div>
+    <div class="metric"><div class="metric-label">VOLUME TOTALE</div><div class="metric-value teal">${fmtAmt(totalVol)}</div></div>
+    <div class="metric"><div class="metric-label">FEE TOTALI</div><div class="metric-value accent">${fmtAmt(totalFee)}</div></div>`;
+  document.getElementById('accountsList').innerHTML=accounts.map(a=>{
+    const txs=norm.filter(r=>r.account===a),vol=txs.reduce((s,r)=>s+r.amount,0);
+    return `<div style="display:flex;align-items:center;gap:12px;padding:8px 14px;background:var(--bg2);border:.5px solid var(--border);border-radius:var(--radius);margin-bottom:6px;font-family:var(--mono);font-size:11px">
+      <span style="color:var(--accent);flex:1">${a}</span>
+      <span style="color:var(--text3)">${txs.length.toLocaleString('it-IT')} txn</span>
+      <span style="color:var(--text2)">${fmtAmt(vol)}</span></div>`;
+  }).join('')||'<div class="empty-state">Nessun account rilevato</div>';
+  updateHeader();
+}
+
+function updateHeader(){document.getElementById('headerInfo').textContent=loadedFiles.length+' file · '+allRows.length.toLocaleString('it-IT')+' righe'}
+
+function renderAnalyzer(){
+  const hasData=allRows.length>0;
+  document.getElementById('analyzerEmpty').style.display=hasData?'none':'flex';
+  document.getElementById('analyzerContent').style.display=hasData?'block':'none';
+  if(!hasData)return;
+  const norm=allRows.map(normalizeRow).filter(r=>r.amount>0||!r.captured);
+  const accounts=[...new Set(norm.map(r=>r.account).filter(Boolean))].sort();
+  const months=[...new Set(norm.map(r=>r.month).filter(Boolean))].sort();
+  setupAnalyzerSearch(accounts);
+  const mw=document.getElementById('monthFilterWrap');
+  if(months.length>1){
+    mw.innerHTML='<div class="month-pills"><div class="month-pill'+(activeMonth==='all'?' active':'')+'" onclick="setMonth(\'all\')">Tutti</div>'+
+      months.map(m=>`<div class="month-pill${activeMonth===m?' active':''}" onclick="setMonth('${m}')">${m}</div>`).join('')+'</div>';
+  }else{mw.innerHTML=''}
+  renderMetrics(getFiltered(norm));
+}
+
+function getFiltered(norm){
+  let d=norm||allRows.map(normalizeRow).filter(r=>r.amount>0||!r.captured);
+  if(activeAccount!=='all')d=d.filter(r=>r.account===activeAccount);
+  if(activeMonth!=='all')d=d.filter(r=>r.month===activeMonth);
+  return d;
+}
+
+function setMonth(m){
+  activeMonth=m;
+  document.querySelectorAll('.month-pill').forEach(p=>p.classList.toggle('active',p.textContent.trim()===(m==='all'?'Tutti':m)));
+  renderMetrics(getFiltered());
+}
+
+function setupAnalyzerSearch(accounts){
+  const input=document.getElementById('accountSearchInput');
+  const results=document.getElementById('searchResults');
+  const newInput=input.cloneNode(true);
+  input.parentNode.replaceChild(newInput,input);
+  newInput.addEventListener('input',()=>{
+    const q=newInput.value.trim().toLowerCase();
+    if(!q){results.style.display='none';return}
+    const matches=accounts.filter(a=>a.toLowerCase().includes(q)).slice(0,15);
+    if(!matches.length){results.style.display='none';return}
+    results.innerHTML=matches.map(a=>`<div class="search-result-item" data-acc="${a}">${a}</div>`).join('');
+    results.style.display='block';
+    results.querySelectorAll('.search-result-item').forEach(el=>{
+      el.addEventListener('click',()=>{selectAccount(el.dataset.acc);newInput.value='';results.style.display='none'});
+    });
+  });
+  document.addEventListener('click',e=>{if(!document.getElementById('searchBox').contains(e.target))results.style.display='none'});
+}
+
+function selectAccount(acc){
+  activeAccount=acc;
+  document.getElementById('activeChipLabel').textContent=acc.length>28?acc.slice(0,12)+'…'+acc.slice(-8):acc;
+  document.getElementById('activeChip').style.display='flex';
+  renderMetrics(getFiltered());
+}
+
+function clearAccountFilter(){
+  activeAccount='all';
+  document.getElementById('activeChip').style.display='none';
+  document.getElementById('accountSearchInput').value='';
+  renderMetrics(getFiltered());
+}
+
+function renderMetrics(data){
+  const captured=data.filter(r=>r.captured),declined=data.filter(r=>!r.captured);
+  const totalVol=captured.reduce((s,r)=>s+r.amount,0),totalFee=captured.reduce((s,r)=>s+r.fee,0);
+  const avgFeePct=totalVol>0?(totalFee/totalVol*100):0;
+  const totalFeeNet=Math.round(totalFee/1.22),totalFeeVat=totalFee-totalFeeNet;
+  const tipTotal=captured.reduce((s,r)=>s+(r.tip||0),0)/100,tipCount=captured.filter(r=>r.tip>0).length;
+  document.getElementById('metricsGrid').innerHTML=`
+    <div class="metric"><div class="metric-label">TRANSAZIONI</div><div class="metric-value">${captured.length.toLocaleString('it-IT')}</div><div class="metric-sub">${data.length.toLocaleString('it-IT')} nel file</div></div>
+    <div class="metric"><div class="metric-label">VOLUME TOTALE</div><div class="metric-value">${fmtAmt(totalVol)}</div></div>
+    <div class="metric"><div class="metric-label">AVG × TXN</div><div class="metric-value">${captured.length>0?fmtAmt(totalVol/captured.length):'—'}</div></div>
+    <div class="metric"><div class="metric-label">FEE LORDE</div><div class="metric-value accent">${fmtAmt(totalFee)}</div></div>
+    <div class="metric"><div class="metric-label">FEE NETTE</div><div class="metric-value teal">${fmtAmt(totalFeeNet)}</div><div class="metric-sub">IVA ${fmtAmt(totalFeeVat)}</div></div>
+    <div class="metric"><div class="metric-label">FEE MEDIA %</div><div class="metric-value accent">${avgFeePct.toFixed(3)}%</div></div>
+    ${tipTotal>0?`<div class="metric" style="border-color:rgba(255,184,74,.2)"><div class="metric-label">MANCE TOTALI</div><div class="metric-value" style="color:var(--amber)">${fmtTip(tipTotal)}</div><div class="metric-sub">${tipCount} txn</div></div>`:''}`;
+  const brands=groupBy(captured,'brand'),fundings=groupBy(captured,'funding');
+  buildDoughnut('chartType','legendType',fundings,captured.length);
+  buildDoughnut('chartBrand','legendBrand',brands,captured.length);
+  buildPresentChart(captured);
+  buildFeeTable(brands,declined);
+  buildGeoTable(groupBy(captured,'geoArea'),captured.length);
+  buildDeclinedSection(declined,data.length);
+}
+
+function groupBy(data,key){return data.reduce((acc,r)=>{const k=r[key]||'unknown';(acc[k]=acc[k]||[]).push(r);return acc},{})}
+function fmtAmt(v){const n=v/100;if(Math.abs(n)>=1000)return n.toLocaleString('it-IT',{minimumFractionDigits:0,maximumFractionDigits:0});return n.toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function fmtTip(v){if(Math.abs(v)>=1000)return v.toLocaleString('it-IT',{minimumFractionDigits:0,maximumFractionDigits:0});return v.toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function cap(s){return s?s.charAt(0).toUpperCase()+s.slice(1):''}
+
+function buildDoughnut(id,legendId,groups,total){
+  const sorted=Object.entries(groups).sort((a,b)=>b[1].length-a[1].length);
+  const labels=sorted.map(([l])=>l),counts=sorted.map(([,v])=>v.length),pcts=counts.map(c=>(c/total*100).toFixed(1));
+  document.getElementById(legendId).innerHTML=labels.map((l,i)=>`<span class="legend-item"><span class="legend-sq" style="background:${PALETTE[i%PALETTE.length]}"></span>${cap(l)} ${pcts[i]}%</span>`).join('');
+  if(charts[id])charts[id].destroy();
+  charts[id]=new Chart(document.getElementById(id),{type:'doughnut',data:{labels:labels.map(cap),datasets:[{data:counts,backgroundColor:PALETTE.slice(0,labels.length),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${ctx.raw.toLocaleString('it-IT')} (${pcts[ctx.dataIndex]}%)`}}},cutout:'65%'}});
+}
+
+function buildPresentChart(data){
+  const present=data.filter(r=>r.isTerminal),online=data.filter(r=>!r.isTerminal),total=data.length;
+  if(!total)return;
+  const volP=present.reduce((s,r)=>s+r.amount,0),volO=online.reduce((s,r)=>s+r.amount,0);
+  document.getElementById('legendPresent').innerHTML=`<span class="legend-item"><span class="legend-sq" style="background:#f040a0"></span>Card present ${(present.length/total*100).toFixed(1)}%</span><span class="legend-item"><span class="legend-sq" style="background:#4a9eff"></span>Online ${(online.length/total*100).toFixed(1)}%</span>`;
+  if(charts.chartPresent)charts.chartPresent.destroy();
+  charts.chartPresent=new Chart(document.getElementById('chartPresent'),{type:'doughnut',data:{labels:['Card present','Online'],datasets:[{data:[present.length,online.length],backgroundColor:['#f040a0','#4a9eff'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{const v=ctx.dataIndex===0?volP:volO;return ` ${ctx.label}: ${ctx.raw.toLocaleString('it-IT')} txn · ${fmtAmt(v)}`}}}},cutout:'65%'}});
+}
+
+function buildFeeTable(brands,declined){
+  const sorted=Object.entries(brands).sort((a,b)=>b[1].length-a[1].length);
+  const maxVol=Math.max(...sorted.map(([,v])=>v.reduce((s,r)=>s+r.amount,0)));
+  document.getElementById('feeTableBody').innerHTML=sorted.map(([brand,txs])=>{
+    const tc={};txs.forEach(r=>{tc[r.funding]=(tc[r.funding]||0)+1});
+    const mt=Object.entries(tc).sort((a,b)=>b[1]-a[1])[0]?.[0]||'unknown';
+    const vol=txs.reduce((s,r)=>s+r.amount,0),fee=txs.reduce((s,r)=>s+r.fee,0);
+    const feeNet=Math.round(fee/1.22),feePct=vol>0?(fee/vol*100).toFixed(3):'—';
+    const barW=maxVol>0?Math.round(vol/maxVol*100):0;
+    return `<tr><td><strong>${cap(brand)}</strong></td><td><span class="tag tag-${['credit','debit','prepaid'].includes(mt)?mt:'unknown'}">${cap(mt)}</span></td><td class="mono">${txs.length.toLocaleString('it-IT')}</td><td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:${barW}%"></div></div><span class="mono">${fmtAmt(vol)}</span></div></td><td class="mono">${fmtAmt(fee)}</td><td class="mono" style="color:var(--teal)">${fmtAmt(feeNet)}</td><td class="mono" style="color:var(--accent)">${feePct}%</td><td class="mono">${txs.length>0?fmtAmt(fee/txs.length):'—'}</td></tr>`;
+  }).join('')||`<tr><td colspan="8" class="empty-state">Nessun dato</td></tr>`;
+  const dc=declined?declined.length:0;
+  const note=document.getElementById('unknownNote');
+  note.style.display=dc>0?'block':'none';
+  if(dc>0)note.textContent=`${dc.toLocaleString('it-IT')} payment${dc>1?'s':''} not captured (excluded from calculations)`;
+}
+
+function buildGeoTable(geoAreas,total){
+  const ORDER=['Italia','UE (ex IT)','Extra UE','Sconosciuto'],GEO_COLORS={'Italia':'var(--accent)','UE (ex IT)':'var(--blue)','Extra UE':'var(--coral)','Sconosciuto':'var(--text3)'};
+  const sorted=ORDER.map(k=>[k,geoAreas[k]||[]]).filter(([,v])=>v.length>0);
+  const maxVol=Math.max(...sorted.map(([,v])=>v.reduce((s,r)=>s+r.amount,0)));
+  document.getElementById('geoTableBody').innerHTML=sorted.map(([area,txs])=>{
+    const pct=(txs.length/total*100).toFixed(1),vol=txs.reduce((s,r)=>s+r.amount,0),fee=txs.reduce((s,r)=>s+r.fee,0);
+    const feePct=vol>0?(fee/vol*100).toFixed(3)+'%':'—',barW=maxVol>0?Math.round(vol/maxVol*100):0,color=GEO_COLORS[area]||'var(--text2)';
+    return `<tr><td><strong style="color:${color}">${area}</strong></td><td class="mono">${txs.length.toLocaleString('it-IT')}</td><td><div class="bar-cell"><div class="bar-bg" style="max-width:60px"><div class="bar-fill" style="width:${Math.min(100,parseFloat(pct)*3)}%;opacity:.7"></div></div><span class="mono">${pct}%</span></div></td><td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:${barW}%;background:${color};opacity:.8"></div></div><span class="mono">${fmtAmt(vol)}</span></div></td><td class="mono">${fmtAmt(fee)}</td><td class="mono" style="color:${color}">${feePct}</td></tr>`;
+  }).join('')||'<tr><td colspan="6" class="empty-state">Nessun dato geografico</td></tr>';
+}
+
+function buildDeclinedSection(declined,totalAll){
+  const section=document.getElementById('declinedSection');
+  if(!declined||declined.length===0){section.style.display='none';return}
+  section.style.display='block';
+  document.getElementById('declinedCount').textContent=`${declined.length.toLocaleString('it-IT')} declined (${(declined.length/totalAll*100).toFixed(1)}%)`;
+  const reasons={};declined.forEach(r=>{const k=r.declineReason||'unknown';if(!reasons[k])reasons[k]={count:0,volume:0};reasons[k].count++;reasons[k].volume+=r.amount});
+  const sorted=Object.entries(reasons).sort((a,b)=>b[1].count-a[1].count),maxC=sorted[0][1].count;
+  document.getElementById('declinedTableBody').innerHTML=sorted.map(([reason,stat])=>{
+    const pct=(stat.count/declined.length*100).toFixed(1),barW=Math.round(stat.count/maxC*100);
+    return `<tr><td><span class="decline-reason">${reason==='unknown'?'No decline reason recorded':reason.replace(/_/g,' ')}</span></td><td class="mono">${stat.count.toLocaleString('it-IT')}</td><td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:${barW}%;background:var(--coral);opacity:.7"></div></div><span class="mono">${pct}%</span></div></td><td class="mono" style="color:var(--text3)">${fmtAmt(stat.volume)}</td></tr>`;
+  }).join('');
+}
+
+let sheetsSelectedAccount=null;
+
+function renderSheets(){
+  const hasData=allRows.length>0;
+  document.getElementById('sheetsEmpty').style.display=hasData?'none':'flex';
+  document.getElementById('sheetsContent').style.display=hasData?'block':'none';
+  if(!hasData)return;
+  const norm=allRows.map(normalizeRow).filter(r=>r.amount>0&&r.captured);
+  const accounts=[...new Set(norm.map(r=>r.account).filter(Boolean))].sort();
+  const months=[...new Set(norm.map(r=>r.month).filter(Boolean))].sort();
+  const monSel=document.getElementById('sheetMonthSelect');
+  monSel.innerHTML=months.map(m=>`<option value="${m}">${m}</option>`).join('');
+  if(months.length)monSel.value=months[months.length-1];
+  setupSheetsSearch(accounts);
+}
+
+function setupSheetsSearch(accounts){
+  const input=document.getElementById('sheetsAccountInput');
+  const results=document.getElementById('sheetsSearchResults');
+  const newInput=input.cloneNode(true);
+  input.parentNode.replaceChild(newInput,input);
+  newInput.addEventListener('input',()=>{
+    const q=newInput.value.trim().toLowerCase();
+    if(!q){results.style.display='none';return}
+    const matches=accounts.filter(a=>a.toLowerCase().includes(q)).slice(0,15);
+    if(!matches.length){results.style.display='none';return}
+    results.innerHTML=matches.map(a=>`<div class="search-result-item${a===sheetsSelectedAccount?' active-acc':''}" data-acc="${a}">${a}</div>`).join('');
+    results.style.display='block';
+    results.querySelectorAll('.search-result-item').forEach(el=>{
+      el.addEventListener('click',()=>{selectSheetsAccount(el.dataset.acc);newInput.value='';results.style.display='none'});
+    });
+  });
+  document.addEventListener('click',e=>{if(!document.getElementById('sheetsSearchBox').contains(e.target))results.style.display='none'});
+}
+
+function selectSheetsAccount(acc){
+  sheetsSelectedAccount=acc;
+  document.getElementById('sheetsActiveChipLabel').textContent=acc.length>28?acc.slice(0,12)+'…'+acc.slice(-8):acc;
+  const chip=document.getElementById('sheetsActiveChip');chip.style.display='flex';
+}
+
+function clearSheetsAccount(){
+  sheetsSelectedAccount=null;
+  document.getElementById('sheetsActiveChip').style.display='none';
+  document.getElementById('sheetsAccountInput').value='';
+}
+
+function generateSheetCSV(){
+  const account=sheetsSelectedAccount,month=document.getElementById('sheetMonthSelect').value;
+  const log=document.getElementById('sheetsLog');log.innerHTML='';
+  if(!account){log.innerHTML='<div class="err">Cerca e seleziona un account ID</div>';return}
+  if(!month){log.innerHTML='<div class="err">Seleziona un mese</div>';return}
+  const parseEuro=v=>{if(!v||!v.trim())return 0;return parseFloat(v.trim().replace(/\./g,'').replace(',','.'))||0};
+  const rawFiltered=allRows.filter(r=>{const n=normalizeRow(r);return n.amount>0&&n.captured&&n.account===account&&n.month===month});
+  log.innerHTML=`<div class="info">→ ${rawFiltered.length} transazioni Paid per ${account} in ${month}</div>`;
+  const dayMap={};
+  rawFiltered.forEach(r=>{
+    const dateStr=(r['Created date (UTC)']||'').trim();if(!dateStr)return;
+    const day=dateStr.substring(0,10);
+    const isTerminal=!!(r['Terminal Location ID']&&r['Terminal Location ID'].trim())||!!(r['Terminal Reader ID']&&r['Terminal Reader ID'].trim());
+    const amount=parseEuro(r['Amount']||'0'),fee=parseEuro(r['Application Fee']||r['Fee']||'0');
+    const tipRaw=(r['tip (metadata)']||'').trim(),tip=tipRaw&&/^\d+$/.test(tipRaw)?parseInt(tipRaw)/100:0;
+    if(!dayMap[day])dayMap[day]={online:[],terminal:[]};
+    if(isTerminal)dayMap[day].terminal.push({amount,fee,tip});
+    else dayMap[day].online.push({amount,fee,tip});
+  });
+  const[yr,mo]=month.split('-').map(Number),daysInMonth=new Date(yr,mo,0).getDate(),rows=[];
+  for(let d=1;d<=daysInMonth;d++){
+    const dayStr=`${yr}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const dayFmt=`${String(d).padStart(2,'0')}/${String(mo).padStart(2,'0')}/${String(yr).slice(2)}`;
+    const data=dayMap[dayStr]||{online:[],terminal:[]};
+    const{online,terminal}=data;
+    rows.push({dayFmt,
+      qpayTotal:online.length?round2(online.reduce((s,t)=>s+t.amount,0)):'',
+      qpayCount:online.length||'',
+      qpayTip:online.length?round2(online.reduce((s,t)=>s+t.tip,0)):'',
+      termTotal:terminal.length?round2(terminal.reduce((s,t)=>s+t.amount,0)):'',
+      termTip:terminal.length?round2(terminal.reduce((s,t)=>s+t.tip,0)):'',
+      termFee:terminal.length?round2(terminal.reduce((s,t)=>s+t.fee,0)):''});
+  }
+  document.getElementById('sheetPreviewBody').innerHTML=rows.filter(r=>r.qpayTotal||r.termTotal).map(r=>`<tr><td class="mono">${r.dayFmt}</td><td class="mono">${r.qpayTotal}</td><td class="mono">${r.qpayCount}</td><td class="mono">${r.qpayTip}</td><td class="mono">${r.termTotal}</td><td class="mono">${r.termTip}</td><td class="mono">${r.termFee}</td></tr>`).join('');
+  const activeDays=rows.filter(r=>r.qpayTotal||r.termTotal).length;
+  const totQpay=rows.reduce((s,r)=>s+(parseFloat(r.qpayTotal)||0),0),totTerm=rows.reduce((s,r)=>s+(parseFloat(r.termTotal)||0),0);
+  document.getElementById('sheetSummary').textContent=`${activeDays} giorni · QPay €${totQpay.toFixed(2)} · Terminal €${totTerm.toFixed(2)}`;
+  csvData={rows,account,month};
+  document.getElementById('sheetPreviewWrap').style.display='block';
+  log.innerHTML+=`<div class="ok">✓ ${activeDays} giorni con dati · QPay €${totQpay.toFixed(2)} · Terminal €${totTerm.toFixed(2)}</div>`;
+}
+
+function downloadCSV(){
+  if(!csvData)return;
+  const{rows,account,month}=csvData;
+  const header=['Data','Totale transato pay','Numero Transazioni','€ Coupon Edenred','Mancia','Totale','Totale per calcolo commissioni','Commissioni € per transaz','Commissioni % sul transato','Euro per numero di transazioni','€ % sul transato','Totale imponibile commissio','IVA 22%','Totale fattura commissioni','Totale transato Terminal','Mancia','Totale fattura commissioni','Totale accreditato al cliente'];
+  const lines=[header.join(',')];
+  rows.forEach(r=>lines.push([r.dayFmt,r.qpayTotal,r.qpayCount,'',r.qpayTip,'','','','','','','','','',r.termTotal,r.termTip,'',''].join(',')));
+  const blob=new Blob([lines.join('\n')],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=`sheets_${account.slice(-8)}_${month}.csv`;a.click();URL.revokeObjectURL(url);
+}
+
+function round2(n){return Math.round(n*100)/100}
+</script>
+</body>
+</html>
